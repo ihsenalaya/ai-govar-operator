@@ -1,0 +1,20 @@
+# This kustomization.yaml is not intended to be run by itself,
+# since it depends on service name and namespace that are out of this kustomize package.
+# It should be run by config/default
+#
+# NOTE: only this module's OWNED CRD is listed here for deployment purposes.
+# config/crd/bases/ also contains five hand-copied, read-only mirror CRDs
+# (AIBudgetPolicy, AIRoutingPolicy, AIModel, AIProvider, AIChangeRequest)
+# needed only for this repo's envtest suite (see internal/controller/suite_test.go
+# and config/crd/README.md); ai-finops-operator's own chart remains the sole
+# installer of those CRDs on a real cluster, so they are deliberately absent
+# from this resources list.
+resources:
+- bases/aiops.imperium.io_aiworkloadbindings.yaml
+#+kubebuilder:scaffold:crdkustomizeresource
+
+# [WEBHOOK] To enable webhook, uncomment the following section
+# the following config is for teaching kustomize how to do kustomization for CRDs.
+
+#configurations:
+#- kustomizeconfig.yaml
