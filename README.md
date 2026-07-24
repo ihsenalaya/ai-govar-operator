@@ -35,6 +35,7 @@ monolithe, c'est une intégration délibérée entre deux opérateurs indépenda
 - [Binaires & images](#binaires--images)
 - [Installation](#installation)
 - [Démarrage rapide (kind)](#démarrage-rapide-kind)
+- [Console graphique](#console-graphique)
 - [Configuration](#configuration)
 - [Métriques Prometheus](#métriques-prometheus)
 - [Modèle de sécurité](#modèle-de-sécurité)
@@ -260,6 +261,34 @@ kubectl -n govar-demo logs job/govar-admission-traffic
 ```
 
 Démontage : `./down.sh`.
+
+## Console graphique
+
+Pour créer/modifier `AIWorkloadBinding` sans écrire de YAML à la main : une petite interface
+web (`ui/console`) et une API REST générique (`console-api`) qui la sert. Aucun compte de
+service dédié — l'outil se connecte avec **ton propre kubeconfig**, donc chaque action passe
+par tes propres droits RBAC.
+
+```bash
+cd ui/console
+npm install
+npm run build
+cd ../..
+
+go run ./cmd/console-api
+# → http://localhost:8090
+```
+
+**Cette console ne gère que `AIWorkloadBinding`** — la seule CRD que ce dépôt possède et
+installe (voir [CRDs](#crds)). Pour créer/modifier `AIBudgetPolicy`, `AIRoutingPolicy`,
+`AIModel`, `AIProvider` ou `AIChangeRequest`, utilise la console de `ai-finops-operator`, qui
+en est le vrai propriétaire.
+
+Rappel important : **`AIWorkloadBinding.spec` est immuable après création** (voir
+[AIWorkloadBinding](#aiworkloadbinding--la-carte-didentité-dun-serviceaccount)) — la console
+peut afficher le formulaire d'édition, mais toute tentative d'enregistrement après création
+sera refusée par le cluster avec une erreur explicite ; il faut supprimer puis recréer
+l'objet pour changer sa gouvernance.
 
 ## Configuration
 
