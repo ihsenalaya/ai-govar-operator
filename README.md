@@ -264,18 +264,14 @@ Démontage : `./down.sh`.
 
 ## Console graphique
 
-Pour créer/modifier `AIWorkloadBinding` sans écrire de YAML à la main : une petite interface
-web (`ui/console`) et une API REST générique (`console-api`) qui la sert. Aucun compte de
-service dédié — l'outil se connecte avec **ton propre kubeconfig**, donc chaque action passe
-par tes propres droits RBAC.
+Une interface web pour créer/modifier `AIWorkloadBinding` sans écrire de YAML à la main —
+**déployée automatiquement avec l'opérateur**, dans le cluster (`console.enabled: true` par
+défaut). Elle tourne avec son **propre ServiceAccount et son propre RBAC**, scopé uniquement
+à `AIWorkloadBinding` (`charts/ai-govar-operator/templates/console-rbac.yaml`) — pas de
+compte de service partagé avec `govar-manager`.
 
 ```bash
-cd ui/console
-npm install
-npm run build
-cd ../..
-
-go run ./cmd/console-api
+kubectl -n <namespace> port-forward svc/<release>-ai-govar-operator-console 8090:8090
 # → http://localhost:8090
 ```
 
@@ -288,19 +284,26 @@ Rappel important : **`AIWorkloadBinding.spec` est immuable après création** (v
 [AIWorkloadBinding](#aiworkloadbinding--la-carte-didentité-dun-serviceaccount)) — la console
 peut afficher le formulaire d'édition, mais toute tentative d'enregistrement après création
 sera refusée par le cluster avec une erreur explicite ; il faut supprimer puis recréer
-l'objet pour changer sa gouvernance.
+l'objet pour changer sa gouvernance. Désactivable via `--set console.enabled=false`.
+
+### En développement local (sans passer par le chart)
+
+`go run ./cmd/console-api` détecte automatiquement s'il tourne hors cluster et se rabat sur
+ton kubeconfig local (`--kubeconfig`/`--context`/`--addr=:9090` pour surcharger) — même
+binaire, seule la source des identifiants change.
 
 ### Avec le cluster kind de démo
 
-Lance d'abord [Démarrage rapide (kind)](#démarrage-rapide-kind) (`cd automatisation &&
-./up.sh`), qui installe aussi `ai-finops-operator` en prérequis puis bascule le contexte
-`kubectl` courant sur le cluster créé. `go run ./cmd/console-api` s'y connecte ensuite sans
-rien configurer de plus, et affiche l'`AIWorkloadBinding` `payments-api` réellement créé et
-résolu par `automatisation/test-apps/`.
+Le [Démarrage rapide (kind)](#démarrage-rapide-kind) (`cd automatisation && ./up.sh`)
+construit aussi l'image de la console et l'installe via le chart — elle est donc déjà là,
+dans le cluster, une fois le script terminé (la console d'`ai-finops-operator`, installé ici
+seulement comme prérequis, est volontairement désactivée dans cette démo — voir son propre
+cluster kind pour ça).
 
 **Validé de bout en bout** de cette façon : cluster kind réel, `govar-manager` +
-`gov-ar-admission` réels (smoke test d'admission **PASSED**), console pointée dessus sans
-configuration additionnelle — pas seulement contre envtest.
+`gov-ar-admission` réels (smoke test d'admission **PASSED**), pod `console-api` réel dans le
+cluster connecté via son propre ServiceAccount — pas un processus local, pas seulement
+contre envtest.
 
 ## Configuration
 

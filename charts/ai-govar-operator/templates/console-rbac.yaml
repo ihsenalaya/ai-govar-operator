@@ -1,0 +1,53 @@
+{{- if .Values.console.enabled -}}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "operator.fullname" . }}-console
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "operator.labels" . | nindent 4 }}
+    app.kubernetes.io/component: console
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "operator.fullname" . }}-console-role
+  labels:
+    {{- include "operator.labels" . | nindent 4 }}
+    app.kubernetes.io/component: console
+rules:
+# Full CRUD on the ONE CRD this operator owns and installs. The 5 mirrored,
+# read-only CRDs (AIBudgetPolicy, AIRoutingPolicy, AIModel, AIProvider,
+# AIChangeRequest) are deliberately NOT exposed here — ai-finops-operator's
+# own console is their real owner (see internal/console/registry.go).
+- apiGroups: ["aiops.imperium.io"]
+  resources:
+  - aiworkloadbindings
+  verbs: ["create", "delete", "get", "list", "patch", "update", "watch"]
+# Namespace picker in the UI.
+- apiGroups: [""]
+  resources: ["namespaces"]
+  verbs: ["get", "list", "watch"]
+# Reading the live OpenAPI schema of AIWorkloadBinding, to generate its form.
+- apiGroups: ["apiextensions.k8s.io"]
+  resources: ["customresourcedefinitions"]
+  verbs: ["get"]
+  resourceNames:
+  - aiworkloadbindings.aiops.imperium.io
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ include "operator.fullname" . }}-console-rolebinding
+  labels:
+    {{- include "operator.labels" . | nindent 4 }}
+    app.kubernetes.io/component: console
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ include "operator.fullname" . }}-console-role
+subjects:
+- kind: ServiceAccount
+  name: {{ include "operator.fullname" . }}-console
+  namespace: {{ .Release.Namespace }}
+{{- end }}

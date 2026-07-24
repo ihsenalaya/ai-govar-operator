@@ -45,6 +45,10 @@ kind load docker-image "${ADMISSION_LOCAL_IMAGE}:${ADMISSION_TAG}" --name "${CLU
 ADMISSION_SOFTWARE_SHA="$(docker inspect --format '{{.Id}}' "${ADMISSION_LOCAL_IMAGE}:${ADMISSION_TAG}" | cut -d: -f2)"
 log "admission image built from source: ${ADMISSION_LOCAL_IMAGE}:${ADMISSION_TAG}"
 
+log "building console image console-api:${IMAGE_TAG}..."
+docker build -f "${REPO_ROOT}/Dockerfile.console-api" -t "console-api:${IMAGE_TAG}" "${REPO_ROOT}"
+kind load docker-image "console-api:${IMAGE_TAG}" --name "${CLUSTER_NAME}"
+
 # 3. Monitoring ------------------------------------------------------------------
 if [ -z "${SKIP_MONITORING:-}" ]; then
   log "installing kube-prometheus-stack in namespace ${MONITORING_NAMESPACE}..."
@@ -91,6 +95,9 @@ helm upgrade --install "${HELM_RELEASE}" "${CHART_DIR}" \
   --set govArAdmission.image.pullPolicy=Never \
   --set govArAdmission.softwareSHA256="${ADMISSION_SOFTWARE_SHA}" \
   --set govArAdmission.identity.masterExistingSecret=govar-identity-master \
+  --set console.image.repository=console-api \
+  --set console.image.tag="${IMAGE_TAG}" \
+  --set console.image.pullPolicy=Never \
   "${SM_ARGS[@]}" \
   --wait --timeout 5m
 
@@ -119,11 +126,16 @@ log "building and loading the FinOps manager image (catalog controllers) from ${
 docker build -f "${FINOPS_REPO_DIR}/Dockerfile" -t "${FINOPS_IMAGE}:${IMAGE_TAG}" "${FINOPS_REPO_DIR}"
 kind load docker-image "${FINOPS_IMAGE}:${IMAGE_TAG}" --name "${CLUSTER_NAME}"
 log "installing the FinOps operator so the catalog CRDs get reconciled..."
+# console.enabled=false here: this script doesn't build/load
+# ai-finops-operator's own console-api image, so leaving its console at the
+# chart's default (enabled) would strand a pod in ImagePullBackOff. FinOps's
+# own console is exercised by ai-finops-operator's own kind demo instead.
 helm upgrade --install finops "${FINOPS_CHART}" \
   --namespace finops-system --create-namespace \
   --set image.repository="${FINOPS_IMAGE}" \
   --set image.tag="${IMAGE_TAG}" \
   --set image.pullPolicy=Never \
+  --set console.enabled=false \
   --wait --timeout 5m
 
 # 6. Test applications ------------------------------------------------------------
@@ -170,6 +182,11 @@ cat <<SUMMARY
    kubectl -n ${NAMESPACE} get deploy
    kubectl -n ${DEMO_NAMESPACE} get aiwb
    kubectl -n ${DEMO_NAMESPACE} logs job/govar-smoke-test
+
+ Console (graphical UI, running IN the cluster next to the operator —
+ manages AIWorkloadBinding only, see the README):
+   kubectl -n ${NAMESPACE} port-forward svc/${HELM_RELEASE}-ai-govar-operator-console 8090:8090
+   -> http://localhost:8090
 
  Grafana (admin / admin):
    kubectl -n ${MONITORING_NAMESPACE} port-forward svc/monitoring-grafana 3000:80
