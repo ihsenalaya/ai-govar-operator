@@ -290,6 +290,18 @@ peut afficher le formulaire d'édition, mais toute tentative d'enregistrement ap
 sera refusée par le cluster avec une erreur explicite ; il faut supprimer puis recréer
 l'objet pour changer sa gouvernance.
 
+### Avec le cluster kind de démo
+
+Lance d'abord [Démarrage rapide (kind)](#démarrage-rapide-kind) (`cd automatisation &&
+./up.sh`), qui installe aussi `ai-finops-operator` en prérequis puis bascule le contexte
+`kubectl` courant sur le cluster créé. `go run ./cmd/console-api` s'y connecte ensuite sans
+rien configurer de plus, et affiche l'`AIWorkloadBinding` `payments-api` réellement créé et
+résolu par `automatisation/test-apps/`.
+
+**Validé de bout en bout** de cette façon : cluster kind réel, `govar-manager` +
+`gov-ar-admission` réels (smoke test d'admission **PASSED**), console pointée dessus sans
+configuration additionnelle — pas seulement contre envtest.
+
 ## Configuration
 
 | Variable | Binaire | Rôle |
